@@ -1,29 +1,68 @@
 # Emby / Jellyfin 原片直放
 
-在桌面 Chrome 里点海报中间的播放键，直接看媒体库里的原片。一次部署到服务器，换电脑后用浏览器登录就能用。Emby 和 Jellyfin 共用一套播放器，可以单独安装，也可以一起更新。
+**在桌面 Chrome 里播放 4K HDR 原片，无需 NAS 实时转码。**
 
-**[下载最新版](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest)　·　[群晖与 Docker 部署](docs/DEPLOY.md)　·　[升级与回退](docs/DEPLOY.md#maintenance)　·　[报告问题](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/issues)**
+播放器从 Emby 或 Jellyfin 分段读取原文件，在本机完成解封装、音视频解码、HDR 色调映射和字幕渲染。只要设备能解码、带宽足够，许多原本因格式不兼容而触发转码的影片，都能保留原始视频编码和分辨率。
 
-![原片直放界面，左上角的播放详情显示视频直放、EAC3 本机解码、缓冲和丢帧](docs/player.png)
+Emby Web 和 Jellyfin Web 共用一套播放器。在服务器上部署一次，换电脑登录即可使用，无需浏览器扩展。
 
-*桌面 Chrome 实际截图。测试短片由仓库中的脚本生成。按 `I` 可以随时查看视频、音轨、缓冲、丢帧和音画偏差。*
+**[下载成品包](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest)　·　[快速安装](#快速安装)　·　[群晖与 Docker 部署](docs/DEPLOY.md)　·　[兼容性排查](docs/DEPLOY.md#troubleshooting)**
 
-## 适合什么场景
+![桌面 Chrome 播放 4K MKV，详情面板显示 HEVC Main 10 直接播放、BT.2020 PQ 映射到 SDR、TrueHD 5.1 本机解码，画面叠加内封 ASS 字幕](docs/player.png)
 
-如果原播放器显示「视频直接播放，音频转码」，通常是浏览器播不了原音轨。这个播放器用你当前的登录身份分段读取原文件，在浏览器中拆出视频和音轨。视频可直接送入 Chrome 解码，AC‑3、E‑AC‑3、DTS 和 TrueHD 等音轨在本机解码成 PCM。整个过程无需安装浏览器扩展，播放器也不会主动请求服务器转码。
+*桌面 Chrome 实播截图。这段合成的 4K MKV 测试片使用 HEVC Main 10 编码。浏览器将 HDR 映射到 SDR，同时渲染内封 ASS 字幕并解码 TrueHD 5.1 音轨。*
 
-| 你想做的事 | 怎么用 |
+## 哪些转码可以省掉？
+
+**为什么同一部电影，关掉字幕就能直放，打开字幕却要转码？** 当服务器需要把字幕烧进画面时，整段视频都得重新编码。让浏览器单独渲染字幕，服务器就可以继续传输原片。
+
+| 原播放器遇到的限制 | 原片直放如何处理 |
 | --- | --- |
-| 看电影、追剧 | 点击海报中央播放键，或点详情页的「原片直放」。支持本机续播、选集、下一集和章节跳转。按住 `Shift` 点击海报播放键可交还原站处理。 |
-| 看 HDR | 符合条件的 BT.2020 PQ / HLG 片源可以在 Chrome 原生显示和 WebGPU 参考还原之间切换。可调曝光、暗部、饱和度、白点与峰值，支持映射到 SDR。 |
-| 看字幕 | 支持常见文本字幕、ASS 样式、部分 MKV 内封 PGS 图形字幕。可设选轨偏好、字号、位置、延迟和 HDR 字幕亮度，也能导入本地 SRT / VTT / ASS / SSA。 |
-| 快速定位 | 短按方向键快退或快进，连续按键合并定位。长按 `→` 默认临时 2 倍速，松开恢复。进退步长可分别调为 1–120 秒，界面可缩放至 50%–110%。 |
+| **MKV 封装不兼容** | 在浏览器中分离音视频轨道，按需重新封装视频数据。无需重编码，也不用提前把片库转成 MP4。 |
+| **Chrome 无法解码 HEVC** | 优先使用浏览器原生解码。对部分无法原生播放的 HEVC 片源，播放器会尝试本机软件解码。4K 软解能否流畅播放取决于 CPU 性能。 |
+| **HDR 片源遇到 SDR 屏幕** | 对 BT.2020 PQ / HLG 片源，可用 WebGPU 在本机做色调映射，保留高光和暗部细节。HDR 屏幕也可选择 Chrome 原生显示或 HDR 参考模式。 |
+| **开启字幕需要烧录** | 通过 libass 渲染 ASS 字体、排版与特效，支持读取 MKV 内嵌字体及部分 PGS 图形字幕，也支持 SRT、WebVTT 和 SSA。 |
+| **浏览器不支持原音轨** | 在本机把 TrueHD、DTS、E-AC-3、AC-3 解码为 PCM。实际输出声道取决于设备，可能降混为立体声，不提供 Atmos 或 DTS:X 源码透传。 |
+
+## 什么情况下仍需要转码？
+
+**直放不会降低原片所需的带宽。** 如果远程连接只有 20 Mbps，而影片平均码率达到 60 Mbps，仍应选择低码率版本或让服务器转码。电脑解不动原片时，也可以让服务器转换成设备支持的格式。
+
+直放失败时，播放器会提示原因，不会自动向服务器申请转码。需要原站处理时，使用详情页原有的播放按钮，或按住 `Shift` 点击海报中央的播放键。
+
+<details>
+<summary>片源、设备与服务器的兼容条件</summary>
+
+- **设备能力**　支持读取 MP4、MKV 等封装，视频编码范围为 H.264、HEVC、AV1 和 VP9。能否播放取决于具体编码规格和本机解码能力。WebGPU 画面处理需要安全上下文和可用的 GPU，建议通过 HTTPS 访问。
+- **杜比视界**　仅播放能够确认兼容的 HDR10、HLG 或 SDR 基础层，需要 Chrome 原生支持 HEVC。无法确认基础层时会停止直放，避免偏色。
+- **原片访问**　网页与 API 必须同源，当前账号需有原文件访问权限，服务器或反向代理需支持 Range 请求并返回 HTTP 206。不支持直播、需要服务器开流的媒体或跳转到第三方网盘的直链。
+
+</details>
 
 ## 快速安装
 
-在**运行媒体服务的 Docker 宿主机**上操作。需要 Python 3.8+、Docker CLI 和操作目标容器的权限。首次部署请在受信任、只有管理员可写的空目录中执行。已安装的服务需要允许写入 Web 目录。
+在运行媒体服务的 Docker 宿主机上准备 Python 3.8+、Docker CLI 和容器操作权限。安装器需要写入目标服务的 Web 目录。非 Docker 环境请看[本机目录安装](docs/DEPLOY.md#自定义路径与非-docker-安装)。
 
-### 1. 下载并校验
+1. 下载 [ZIP](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest/download/direct-play.zip) 或 [tar.gz](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest/download/direct-play.tar.gz)，用 [SHA256SUMS](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest/download/SHA256SUMS) 校验后解压，进入含 `deploy.py` 的 `direct-play` 目录。成品包无需编译。
+2. 运行 `docker ps --format '{{.Names}}'` 查看容器名，替换下方示例，**任选一条**执行。末尾加 `--dry-run` 可先预检。
+
+```sh
+# Emby
+python3 deploy.py install --emby embyserver
+
+# Jellyfin
+python3 deploy.py install --jellyfin jellyfin
+
+# 同时安装或更新两个服务
+python3 deploy.py install --emby embyserver --jellyfin jellyfin
+```
+
+安装后强制刷新网页，点击海报中央播放键或详情页的「原片直放」。按 `I` 查看播放详情。视频栏显示「直接播放」或「本机 HEVC 软解」，两种方式都无需服务器重新编码视频。
+
+<details>
+<summary>在 Linux 或群晖终端下载并校验</summary>
+
+在只有管理员可写的空目录中执行。校验通过后，下面的命令会解压并进入安装目录。
 
 ```sh
 base=https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest/download
@@ -34,57 +73,12 @@ tar -xzf direct-play.tar.gz &&
 cd direct-play
 ```
 
-也可以直接下载 [direct-play.zip](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/latest/download/direct-play.zip)，解压后进入含 `deploy.py` 的 `direct-play` 目录。**请选成品包**，GitHub 自动生成的 Source code 需要先构建。
-
-### 2. 选一条安装命令
-
-用 `docker ps --format '{{.Names}}'` 查看实际容器名，替换示例中的 `embyserver` 和 `jellyfin`。以下三种用法选一种即可。
-
-```sh
-# 只装 Emby
-python3 deploy.py install --emby embyserver
-
-# 只装 Jellyfin
-python3 deploy.py install --jellyfin jellyfin
-
-# 两边一起装或一起更新
-python3 deploy.py install --emby embyserver --jellyfin jellyfin
-```
-
-加 `--dry-run` 可预检。安装器先核对两边的网页入口与发布包，再写入独立资源目录并更新 `index.html`。它会将改动前的入口保存到本地 `.state/`。无需填写媒体库地址、密码或 API Key。
-
-### 3. 打开影片
-
-在桌面 Chrome 打开自己的 Emby Web 或 Jellyfin Web，按 `Ctrl + Shift + R` 强制刷新。打开电影或单集详情，点 **原片直放**，再按 `I` 查看播放详情。已有的详情页播放按钮仍然可用。
-
-> 容器重建可能覆盖 Web 文件。按[自动恢复指南](docs/DEPLOY.md#scheduled)设置群晖任务计划或 cron，定期运行相同安装命令即可修复。安装器只使用本地包，不自动下载新版。
-
-## 开始播放前请留意
-
-- **网络与服务器**　网页和 API 需要同源，支持 `/web/` 和 `/前缀/web/`。原片接口需允许当前用户读取并返回 HTTP 206。网络带宽要能承受原片峰值码率。跳转到第三方网盘的直链、直播和需要服务器开流的媒体不在支持范围。
-- **画面**　目标为近期桌面 Chrome，优先使用 MP4、MKV。可尝试 H.264、HEVC、AV1、VP9，实际能力取决于系统、显卡和编码规格。部分 HEVC 可走本机软解，4K 流畅度取决于设备。WebGPU 调整需要可用的安全上下文和 GPU，建议使用 HTTPS。杜比视界仅在可用基础层等条件满足时播放。
-- **声音**　PCM 输出声道数受音频设备和浏览器限制，可能混为立体声。TrueHD 本机解码不提供 Atmos 或 DTS:X 源码透传。
-- **记录**　可以读取服务器已有的进度，新的续播记录和偏好按站点与用户保存在当前浏览器。不会将直放进度回写到服务器。换设备仍能使用播放器，记录不会自动跟过去。
-- **兼容性**　这是独立的 Web 增强项目。原生客户端、电视端、移动端和跨站连接不在适配范围。上游改版后，请先查看[排障表](docs/DEPLOY.md#troubleshooting)。
-
-<details>
-<summary><strong>常用快捷键</strong></summary>
-
-| 操作 | 快捷键 |
-| --- | --- |
-| 从详情页打开播放器 | `Alt + P` |
-| 播放或暂停 / 全屏 / 关闭菜单或返回 | `空格` / `F` / `Esc` |
-| 快退、快进 / 精细定位 | `←`、`→` / `Shift` 拖动进度条 |
-| 临时加速 | 长按键盘 `→` 或鼠标右键 |
-| 音量 / 静音 | `↑`、`↓` / `M` |
-| 查看播放详情 / 切换 HDR 模式 | `I` / `H`（可用时） |
-| 字幕与音轨 / 开关字幕 | `S` / `C` |
-| 选集 / 下一集 / 章节 / 画中画 | `E` / `N` / `J` / `P` |
-| 快捷键帮助 | `?` |
-
 </details>
 
-## 开发与验证
+安装器会备份原网页入口。容器重建后，可通过[群晖任务计划或 cron 自动恢复](docs/DEPLOY.md#scheduled)。更换版本前请阅读[升级、回退与卸载指南](docs/DEPLOY.md#maintenance)。
+
+<details>
+<summary>源码构建与验证</summary>
 
 构建需要 Node.js 22+ 和 Python 3.8+。浏览器测试另需桌面 Chrome 和带有 libx264、E‑AC‑3、TrueHD 编码器的 FFmpeg。
 
@@ -97,7 +91,9 @@ npm test
 
 Windows 可用 `python` 代替 `python3`。`npm run build` 只构建 `dist/`。`npm run package` 还会在 `artifacts/` 生成两种部署包和 SHA-256 校验清单。需要自定义程序位置时，设置 `PYTHON` 或 `CHROME_PATH`。
 
-[两套站点适配器](src/sites)负责识别网页、登录状态与媒体接口。[共享播放器](src/app.js)处理解码、字幕、画面和操作。测试使用临时网页、模拟媒体接口和合成片段，无需连接真实媒体库。提交问题时请附上服务端和 Chrome 版本、封装与音视频编码、复现步骤，隐去服务器地址、令牌和账号信息。
+测试使用临时网页、模拟媒体接口和合成片段，无需连接真实媒体库。[提交问题](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/issues)时请附上服务端和 Chrome 版本、封装与音视频编码、复现步骤，隐去服务器地址、令牌和账号信息。
+
+</details>
 
 ## 鸣谢与许可
 
