@@ -1,0 +1,85 @@
+<dialog aria-label="原片直放">
+<main tabindex="-1">
+    <video playsinline muted></video>
+    <div class="shade" id="topShade"></div><div class="shade" id="bottomShade"></div>
+    <header class="chrome">
+        <button id="exit" class="control" data-icon="exit" data-hint="返回  Esc"></button>
+        <div class="name" id="name"></div>
+        <button id="details" class="glass" aria-label="播放详情" aria-controls="stats" aria-expanded="false" aria-keyshortcuts="I" title="播放详情  I" hidden>
+            <i></i><span>播放详情</span><b id="resolution"></b><span data-icon="info"></span>
+        </button>
+    </header>
+    <div id="caption"></div>
+    <div id="pgs" aria-hidden="true" hidden></div>
+    <aside id="stats" aria-label="播放详情" hidden>
+        <div class="stats-head">
+            <h2>播放详情</h2>
+            <span class="direct">原片直放</span>
+            <button id="statsClose" data-icon="close" aria-label="关闭播放详情" title="关闭播放详情  I"></button>
+        </div>
+        <div class="stats-line soft" id="sourceFacts" title="封装格式、原片平均码率、时长"></div>
+        <section>
+            <h3><span data-icon="screen"></span>视频<b id="decodePath" title="本机播放原片，保留原始视频编码">直接播放</b></h3>
+            <div class="stats-line" id="pictureFacts"></div>
+            <div class="stats-line soft" id="pictureRate" title="源视频码率与帧率，≈ 表示根据已读取的视频包估算"></div>
+            <div class="stats-line soft" id="pictureMode" hidden title="片源色彩与播放器的显示模式"></div>
+        </section>
+        <section>
+            <h3><span data-icon="volume"></span>音频<b title="Chrome 本机解码，无需请求服务器转码">本机解码</b></h3>
+            <div class="stats-line" id="soundFacts"></div>
+            <div class="stats-line soft" id="soundRate"></div>
+            <div class="stats-line" id="soundOutput" title="Web Audio 的输出配置，实际扬声器由系统决定"></div>
+        </section>
+        <div class="stats-live">
+            <div><span>倍速</span><b id="activeRate"></b></div>
+            <div title="播放位置之后连续缓冲的视频时长"><span>视频缓冲</span><b id="ahead"></b></div>
+            <div id="dropCount" tabindex="0" aria-describedby="dropInfo"><span>丢帧 / 总帧</span><b id="frames"></b><small id="dropInfo" role="tooltip"></small></div>
+            <div title="近 2 秒读取的原片数据，缓冲够用时会降到零"><span>下载速度</span><b id="downloadRate"></b></div>
+            <div id="bufferDetail"><span>缓冲状态</span><b id="bufferState"></b></div>
+            <div title="音频调度时钟与视频时钟的估算差值，正数表示音频领先。未计入设备延迟。"><span>音画偏差</span><b id="syncOffset"></b></div>
+        </div>
+    </aside>
+    <div id="loader" role="status" hidden><div class="spinner"></div><span>正在连接原片</span></div>
+    <button id="center" hidden data-icon="play" aria-label="继续播放"></button>
+    <div id="note" role="status" hidden></div>
+    <div id="boost" role="status" hidden><svg viewBox="0 0 21 14" aria-hidden="true"><path d="M1 1l8 6-8 6zm10 0 8 6-8 6z" fill="currentColor"/></svg><span id="boostValue">2×</span></div>
+    <section id="failure" hidden><h2>暂时无法直放</h2><p></p>
+        <div><button id="backOut">返回详情</button><button id="retry" class="primary">重新加载</button></div>
+    </section>
+    <section id="ending" hidden><span>本集播放结束</span><h2></h2>
+        <div><button id="again">重新播放</button><button id="cancelNext">取消</button><button id="playNext" class="primary">下一集</button></div>
+    </section>
+    <footer class="chrome" hidden>
+        <section id="titleRow"><span id="season"></span><h1 id="title"></h1></section>
+        <div id="track">
+            <div id="rail"><div id="buffer"></div><div id="fill"><div id="dot"></div></div></div>
+            <div id="preview" hidden><canvas id="still" width="320" height="180" hidden></canvas><small id="hoverName"></small><b id="hoverTime"></b></div>
+            <input id="seek" type="range" aria-label="播放进度" aria-description="按住 Shift 拖动可精细定位" step=".01" min="0" max="100" value="0">
+        </div>
+        <div class="buttons">
+            <button id="play" class="control" data-icon="pause" data-hint="暂停  Space"></button>
+            <button id="prev" class="control skip" data-icon="back" data-hint="快退"></button>
+            <button id="next" class="control skip" data-icon="forward" data-hint="快进"></button>
+            <button id="nextEp" class="control" data-icon="next" data-hint="下一集  N" hidden></button>
+            <div class="volume">
+                <button id="sound" class="control" data-icon="volume" data-hint="静音  M"></button>
+                <input id="level" type="range" min="0" max="1" step=".01" value=".65" aria-label="音量">
+            </div>
+            <div id="times"><span id="now"></span><span class="duration"> / <span id="total"></span></span></div>
+            <div class="gap"></div>
+            <button id="chapters" class="control" data-icon="chapters" data-hint="章节  J" hidden></button>
+            <button id="episodes" class="control named" data-hint="选集  E" hidden><span data-icon="list"></span><span class="label">选集</span></button>
+            <button id="tracks" class="control named" data-hint="字幕与音轨  S"><span data-icon="captions"></span><span class="label">字幕与音轨</span></button>
+            <button id="speed" class="control named" data-hint="播放速度">倍速</button>
+            <button id="settings" class="control" data-icon="settings" data-hint="播放设置"></button>
+            <button id="pip" class="control" data-icon="pip" data-hint="画中画  P"></button>
+            <button id="full" class="control" data-icon="full" data-hint="全屏  F"></button>
+        </div>
+    </footer>
+    <div id="panel" hidden>
+        <div class="heading"><h2></h2><button id="dismiss" data-icon="close" aria-label="收起"></button></div>
+        <section id="options"></section>
+    </div>
+    <input type="file" id="file" accept=".srt,.vtt,.ass,.ssa" hidden>
+</main>
+</dialog>

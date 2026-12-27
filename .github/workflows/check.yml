@@ -1,0 +1,37 @@
+name: Check player and installer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          google-chrome --version
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build and package
+        run: npm run package
+      - name: Test installation and playback
+        run: |
+          python3 -B -m unittest discover -s tests -v
+          npm test
+          cd artifacts
+          sha256sum -c SHA256SUMS

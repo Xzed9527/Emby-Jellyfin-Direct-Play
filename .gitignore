@@ -1,0 +1,17 @@
+node_modules/
+dist/
+artifacts/
+.state/
+*.log
+.env*
+*.pem
+*.key
+*.clixml
+*.mp4
+*.mkv
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.vscode/
+.idea/

@@ -1,0 +1,33 @@
+{
+  "name": "emby-jellyfin-direct-play",
+  "version": "2.9.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@fontsource/noto-sans-sc": "5.2.7",
+    "@hevcjs/mediabunny-plugin": "0.2.0",
+    "@mediabunny/ac3": "1.66.8",
+    "@mediabunny/dts": "1.66.8",
+    "@mediabunny/truehd": "1.66.8",
+    "esbuild": "0.28.2",
+    "jassub": "2.5.39",
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "playwright-core": "1.61.1"
+  },
+  "license": "GPL-3.0-only",
+  "description": "One desktop Chrome player for Emby Web and Jellyfin Web. Direct video, local audio decoding, HDR and subtitles.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/browser.mjs",
+    "package": "node scripts/build.mjs --package"
+  }
+}
