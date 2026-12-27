@@ -1,42 +1,68 @@
 import {clock} from './library.js';
 
 const clamp=(t,end)=>Math.min(Math.max(0,t),Math.max(0,end));
-const tapMs=205,burstMs=265;
+// This window only groups the displayed distance and the arithmetic. The
+// first step never starts a timer. Repeats can replace one pending target.
+const groupMs=250;
 
-// Show every press immediately. The demuxer and PCM clock only see the
-// destination after the burst. Never carry an outstanding seek across items.
+function repeatDelay(engine,target,elapsed){
+    const cached=engine.feed?.buffered?.(target);
+    // At a high key repeat rate let the previous frame finish decoding.
+    // The quiet timer takes precedence once input stops, even on a slow link.
+    const quiet=cached?55:105;
+    const interval=engine.seeking?600:cached?120:300;
+    return Math.min(quiet,interval-elapsed);
+}
+
 export class SkipQueue{
     constructor(player){this.p=player;}
+    get pending(){
+        const q=this.group;
+        return q && q.target!==q.sent ? q : null;
+    }
     cancel(){
         clearTimeout(this.timer);
-        this.pending=null;
+        this.group=null;
     }
-    defer(ms){
-        if(!this.pending)return;
+    commit(){
         clearTimeout(this.timer);
-        this.timer=setTimeout(()=>this.flush(),ms);
+        const q=this.pending;
+        if(!q||this.p.engine!==q.engine)return;
+        q.sent=q.target;
+        q.issued=performance.now();
+        this.p.jump(q.target,true);
+    }
+    flush(){
+        this.commit();
+        this.cancel();
     }
     add(direction){
         const p=this.p,e=p.engine;
         if(!e||p.preview!=null)return;
+        const now=performance.now();
+        clearTimeout(this.timer);
+        // Use the intended position, not a stale video clock while seeking.
+        if(this.group?.engine!==e || (!this.pending && now-this.group.last>groupMs)){
+            this.group={engine:e,start:e.pos,target:e.pos,sent:e.pos,issued:null};
+        }
+        const q=this.group;
+        q.last=now;
         const step=direction<0?-p.prefs.seekBack:p.prefs.seekForward;
-        const q=this.pending??={engine:e,start:e.pos,target:e.pos,count:0};
         const end=Math.max(0,p.info.duration-.2);
         q.target=clamp(q.target+step,end);
+        if(Math.abs(q.target-q.sent)<.001)q.target=q.sent;
+        const delay=this.pending && q.issued!==null ? repeatDelay(e,q.target,now-q.issued) : 0;
+        if(this.pending && delay<=0)this.commit();
+        else{
+            if(this.pending)this.timer=setTimeout(()=>this.commit(),delay);
+            p.draw();p.wake();
+        }
         const delta=q.target-q.start;
         const amount=Math.abs(delta);
         const shown=amount<.001?'0':amount<.05?'<0.1':String(Number(amount.toFixed(1)));
-        const text=amount<.001?(q.target<=0?'已到开头':q.target>=end?'已到结尾':'取消跳转')
+        const text=amount<.001?(q.target<=0?'已到开头':q.target>=end?'已到结尾':'回到原位')
             :(delta<0?'快退 ':'快进 ')+shown+' 秒';
-        this.defer(++q.count===1?tapMs:burstMs);
-        p.tip(text+'  ·  '+clock(q.target),900);p.draw();p.wake();
-    }
-    flush(){
-        const p=this.p,q=this.pending;
-        this.cancel();
-        if(!q||p.engine!==q.engine)return;
-        if(Math.abs(q.target-q.start)<.001){p.draw();return;}
-        p.jump(q.target,true);
+        p.tip(text+'  ·  '+clock(q.target),900);
     }
 }
 

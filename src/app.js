@@ -340,9 +340,10 @@ class Theater {
         seek.setAttribute('aria-valuetext',clock(t)+' / '+clock(d));
     }
     jump(time,fromSkip=false) {
-        this.skips.cancel();this.cancelScrub();
-        // A delayed commit can land during the next right-arrow keydown.
-        if(!fromSkip)this.endBoost();
+        // A committed step remains the anchor for further taps. Scrubbing,
+        // chapters and track changes supersede any pending keyboard step.
+        if(!fromSkip){this.skips.cancel();this.endBoost();}
+        this.cancelScrub();
         const e=this.engine;
         if(!e)return;
         this.preview=null;

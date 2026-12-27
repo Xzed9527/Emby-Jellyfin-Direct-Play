@@ -177,6 +177,10 @@ export class Engine {
         else this.video.pause();
         this.pump?.();
     }
+    get seeking(){
+        // A new range starts before Chrome can set HTMLMediaElement.seeking.
+        return this.video.seeking || this.feed?.read?.primed===false;
+    }
     seek(requested) {
         this.job?.abort();
         const {ac,video,info,gain}=this;
@@ -271,6 +275,7 @@ export class Engine {
             }
             this.syncMs=active.size&&scheduledTo>t?Math.round(((now-offset)-t/rate)*1000):null;
         };
+        const hasAudio = t => done || until-t >= (stalled ? .45 : .08)*rate;
         const pump = () => {
             if(signal.aborted || this.ended) return;
             // Losing readyState briefly on resume is not a seek to the
@@ -278,7 +283,7 @@ export class Engine {
             if(videoReady&&!video.seeking&&video.readyState>=1&&Number.isFinite(video.currentTime))
                 this.pos=Math.max(this.pos,video.currentTime);
             const t=this.pos;
-            const hungry=!done && until-t < (stalled ? .45 : .08)*rate;
+            const hungry=!hasAudio(t);
             stalled=hungry;
             if(!this.want || hungry || !videoReady || ac.state!=='running') {
                 if(!this.want&&videoReady)waitForClock=t;
@@ -366,6 +371,9 @@ export class Engine {
                 const buffer=mixPcm(item.buffer,this.output.width);
                 raw.push({timestamp:item.timestamp,end,buffer,processed:false});
                 until=end;
+                // A seek may have its video frame ready before the decoder
+                // produces PCM. Wake on that edge instead of the next 60 ms tick.
+                if(stalled && videoReady && hasAudio(this.pos))pump();
                 const lead=Math.min(secondsOfPcm,info.flow.plan(info.bytesPerSecond,rate).ahead-16*1024**2/(info.bytesPerSecond||1));
                 while(!signal.aborted && until-this.pos>Math.max(3.2,2.5*rate,lead)) await sleep(100);
                 signal.throwIfAborted();
@@ -376,6 +384,7 @@ export class Engine {
                 throw new PlayerError('没有解出可用的声音，请换一条音轨。');
             }
             done=true;
+            if(stalled && videoReady)pump();
         };
         this.notify('正在缓冲');
         try{this.feed.move(time,()=>{videoReady=true;pump();},videoFailure);}

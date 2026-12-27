@@ -11,6 +11,7 @@ export function bindHoldSpeed(player){
         if(!p)return;
         press=null;
         clearTimeout(p.timer);
+        if(p.keyboard)id('next').classList.remove('key-down');
         if(p.active) {
             badge.hidden=true;
             id('speed').textContent=player.playRate===1?'倍速':player.playRate+'×';
@@ -23,7 +24,10 @@ export function bindHoldSpeed(player){
         p.timer=setTimeout(()=>{
             if(press!==p)return;
             if(!canPlay(p.engine,p.keyboard)){finish();return;}
-            if(p.keyboard)player.skips.flush();
+            if(p.keyboard){
+                id('next').classList.remove('key-down');
+                player.skips.flush();
+            }
             p.active=true;
             if(!p.keyboard)consumeMenu=true;
             const rate=player.prefs.holdRate;
@@ -35,8 +39,9 @@ export function bindHoldSpeed(player){
     }
     function rightDown(event){
         if(event.repeat || press)return;
-        // Wait for this key's tap-or-hold decision before committing a burst.
-        player.skips.defer(holdMs+10);
+        // A fresh keydown must not postpone a previous tap. Highlight the
+        // control now, but only a tap may actually move the playback clock.
+        id('next').classList.add('key-down');
         start({keyboard:true,engine:player.engine,at:event.timeStamp,active:false});
     }
     player.rightUp=event=>{

@@ -23,6 +23,69 @@ async function fixture(codec) {
     return readFile(path);
 }
 
+async function checkArrows(page){
+    // Use real key events for the tap/hold boundary, including OS auto-repeat.
+    await page.evaluate(()=>{
+        const v=playerTest.querySelector('video');
+        window.seekCount=0;
+        v.addEventListener('seeking',()=>window.seekCount++);
+    });
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(()=>playerTest.querySelector('video').playbackRate===2,null,{timeout:2000});
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.up('ArrowRight');
+    await page.waitForFunction(()=>playerTest.querySelector('video').playbackRate===1,null,{timeout:2000});
+    await page.keyboard.press('Space');
+    await page.waitForFunction(()=>playerTest.querySelector('video').paused,null,{timeout:2000});
+    assert.equal(await page.evaluate(()=>seekCount),0,'a hold must never skip');
+
+    // Start each gesture at a known buffered position. Check currentTime in
+    // the event handler's own task, independently of decoder speed on CI.
+    const position=async t=>{
+        await page.evaluate(t=>{
+            const s=playerTest.getElementById('seek');
+            s.value=t;s.dispatchEvent(new Event('change'));
+        },t);
+        await page.waitForFunction(t=>{
+            const v=playerTest.querySelector('video');
+            return !v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-t)<.05&&
+                v.buffered.length&&v.buffered.start(0)<1.9&&v.buffered.end(0)>12.1;
+        },t,{timeout:6000});
+    };
+    for(const right of [true,false]){
+        await position(right?2:12);
+        const result=await page.evaluate(right=>{
+            const v=playerTest.querySelector('video'),key=right?'ArrowRight':'ArrowLeft';
+            const fire=type=>v.dispatchEvent(new KeyboardEvent(type,{key,code:key,bubbles:true,composed:true,cancelable:true}));
+            fire('keydown');
+            const down=v.currentTime;
+            fire('keyup');
+            return {down,up:v.currentTime};
+        },right);
+        assert(Math.abs(result.down-2)<.05,'left fires on keydown, right waits for release');
+        assert(Math.abs(result.up-(right?12:2))<.05,'tap was delayed');
+    }
+    await position(2);
+    const preview=await page.evaluate(()=>{
+        const q=id=>playerTest.getElementById(id);
+        q('settings').click();
+        for(const id of ['seekBack','seekForward']){
+            const slider=q('tune-'+id);
+            slider.value='1';slider.dispatchEvent(new Event('input'));
+        }
+        q('settings').click();
+        window.seekCount=0;
+        for(const id of ['next','next','next','prev','next','next'])q(id).click();
+        return +q('seek').value;
+    });
+    assert(Math.abs(preview-6)<.05);
+    await page.waitForFunction(()=>{
+        const v=playerTest.querySelector('video');
+        return v.paused&&!v.seeking&&Math.abs(v.currentTime-6)<.05;
+    },null,{timeout:3000});
+    assert.equal(await page.evaluate(()=>seekCount),2,'first and final target only for a synchronous burst');
+}
+
 async function test(site,prefix,details,codec,bytes) {
     const dir=join(temp,site);
     const emby=site==='emby';
@@ -111,12 +174,7 @@ async function test(site,prefix,details,codec,bytes) {
             await page.waitForTimeout(420);
             await page.screenshot({path:'docs/player.png'});
         }
-        await page.keyboard.down('ArrowRight');
-        await page.waitForFunction(()=>playerTest.querySelector('video').playbackRate===2,null,{timeout:2000});
-        await page.keyboard.up('ArrowRight');
-        await page.waitForFunction(()=>playerTest.querySelector('video').playbackRate===1,null,{timeout:2000});
-        await page.keyboard.press('Space');
-        await page.waitForFunction(()=>playerTest.querySelector('video').paused,null,{timeout:2000});
+        await checkArrows(page);
         const file=(name,text)=>page.evaluate(({name,text})=>{
             const f=playerTest.getElementById('file'), input=new DataTransfer();
             input.items.add(new File([text],name,{type:'text/plain'}));

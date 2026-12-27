@@ -1,6 +1,6 @@
 # 鸣谢、许可证与对应源码
 
-本项目自编的播放器、适配层与部署工具采用 [GPL-3.0-only](LICENSE)。第三方文件保留各自的版权和许可。发布包内的 `dist/notices.zip` 汇集依赖的许可文本、版本、来源、已有的构建说明、补丁与部分源码。完整依赖树见 [package-lock.json](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/blob/v2.9.0/package-lock.json)。
+本项目自编的播放器、适配层与部署工具采用 [GPL-3.0-only](LICENSE)。第三方文件保留各自的版权和许可。发布包内的 `dist/notices.zip` 汇集依赖的许可文本、版本、来源、已有的构建说明、补丁与部分源码。完整依赖树见 [package-lock.json](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/blob/v2.9.1/package-lock.json)。
 
 ## 功能参考和宿主
 
@@ -26,7 +26,7 @@ JASSUB 上游固定了 [libass](https://github.com/libass/libass/tree/e84a91fa7f
 
 ## 获取并替换组件
 
-1. 从[对应版本](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/tag/v2.9.0)取得项目源码，运行 `npm ci --ignore-scripts`。各 npm 包的下载 URL 和完整性摘要保存在锁文件和 `notices.zip` 内各包的 `upstream.json` 中。
+1. 从[对应版本](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/releases/tag/v2.9.1)取得项目源码，运行 `npm ci --ignore-scripts`。各 npm 包的下载 URL 和完整性摘要保存在锁文件和 `notices.zip` 内各包的 `upstream.json` 中。
 2. 音频插件使用 [FFmpeg 对应源码压缩包](https://github.com/FFmpeg/FFmpeg/archive/60a2818f76dcd1fee3155b1791304af104a0fc1b.tar.gz) 与 [Emscripten 4.0.21](https://github.com/emscripten-core/emscripten/tree/d6f42310010ddec0753a69bab01a4b33aae255b7)。AC-3 包使用上游随附的 `ffmpeg-ac3-encoder-audio-frame-queue.patch`，DTS、TrueHD 包使用未修改的 FFmpeg。各包的 `README.md`、`src/bridge.c`、许可及补丁在 `notices.zip` 内。按对应说明编译，生成新插件后替换 `node_modules/@mediabunny/` 下相应包。
-3. 修改字幕库时，递归检出上表的 JASSUB 提交与子模块，按其 `run-docker-build.sh` 说明构建，替换 `node_modules/jassub` 内的产物。本站的 [构建脚本](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/blob/v2.9.0/scripts/build.mjs) 把 JASSUB 加载器中 Worker 与 Wasm 的两个 URL 改为由播放器提供的 Blob URL，合并 Worker、原始 Wasm 和字体，不修改其 Wasm 字节。
+3. 修改字幕库时，递归检出上表的 JASSUB 提交与子模块，按其 `run-docker-build.sh` 说明构建，替换 `node_modules/jassub` 内的产物。本站的 [构建脚本](https://github.com/Xzed9527/Emby-Jellyfin-Direct-Play/blob/v2.9.1/scripts/build.mjs) 把 JASSUB 加载器中 Worker 与 Wasm 的两个 URL 改为由播放器提供的 Blob URL，合并 Worker、原始 Wasm 和字体，不修改其 Wasm 字节。
 4. 替换所需组件后，在项目根目录执行 `npm run build` 和 `npm run package`，再安装自己构建的发布包。构建会重算资源完整性摘要。继续分发时请一并保留许可、声明和相应源码的获取方式。
